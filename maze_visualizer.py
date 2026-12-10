@@ -19,9 +19,11 @@ class MazeVisualizer:
             generator: An initialized MazeGenerator instance.
         """
         self.generator = generator
+        self.show_solution = False
 
-    def display(self):
-        """Display the maze in the terminal."""
+    def toggle_solution(self) -> None:
+        """Toggle the visibility of the solution path."""
+        self.show_solution = not self.show_solution
 
     def draw_maze(self) -> str:
         """Create an ASCII representation of the maze.
@@ -43,7 +45,10 @@ class MazeVisualizer:
 
         pattern_cells = self.generator._get_42_cells()
 
-        solution_cells = self.get_solution_cells()
+        solution_cells = set()
+
+        if self.show_solution:
+            solution_cells = self.get_solution_cells()
 
         lines: list[str] = []
 
@@ -70,7 +75,7 @@ class MazeVisualizer:
                 marker = " "
 
                 if (x, y) in pattern_cells:
-                    marker = "$"
+                    marker = "#"
 
                 if (x, y) in solution_cells:
                     marker = "*"
@@ -135,34 +140,22 @@ class MazeVisualizer:
 
         return solution_cells
 
-    '''
+    def run(self) -> None:
+        """Run the interactive maze visualization."""
+        while True:
+            print("\033[2J\033[H", end="")
+            print(self.draw_maze())
 
-    def draw_solution(self):
-        """Display the solution path."""
+            print("\nControls:")
+            print("[s] Toggle solution path")
+            print("[q] Quit")
 
-    def run(self):
-        """Start the interactive visualization."""
+            command = input("\nYour choice: ").strip().lower()
 
-    
-    # Terminal Menü
-    while True:
-        choice = input("Choose an option: ")
-
-        if choice == "1":
-        # Generate new maze
-
-        elif choice == "2":
-        # Show solution
-
-        elif choice == "3":
-        # Hide solution
-
-        elif choice == "4":
-        # Change color
-
-        elif choice == "5":
-            break
-
-        else:
-            print("Invalid option.")
-            '''
+            if command == "s":
+                self.toggle_solution()
+            elif command == "q":
+                print("Goodbye!")
+                break
+            else:
+                input("Unknown command. Press Enter to continue.")

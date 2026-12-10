@@ -1,4 +1,9 @@
-"""Maze generation module"""
+"""Maze generation module.
+
+Provides the MazeGenerator class, which builds a maze on a rectangular
+grid, optionally embeds a "42" pattern of fully closed cells and can
+compute the shortest path from the entry to the exit.
+"""
 
 import random
 import sys
@@ -7,10 +12,24 @@ from typing import Optional
 
 
 class MazeGenerator:
-    """Generates a maze on a rectangular grid.
+    """Generate a maze on a rectangular grid.
+
+    The maze is built with a recursive backtracker (depth-first search).
+    In perfect mode the result has exactly one path between any two
+    cells. Otherwise extra walls are removed at dead ends, which creates
+    loops and leaves only a few dead ends.
 
     Attributes:
+        width: Number of cells per row.
+        height: Number of rows.
+        entry: Entry cell as (x, y).
+        exit: Exit cell as (x, y).
+        perfect: True for a perfect maze, False for a maze with loops.
+        rng: Random number generator, seeded for reproducibility.
         grid: grid[y][x] holds the wall bits (N=1, E=2, S=4, W=8).
+            A set bit means the wall is closed.
+        cells_42: Cells that form the "42" pattern. They stay fully
+            closed.
     """
 
     NORTH = 1
@@ -43,7 +62,25 @@ class MazeGenerator:
         perfect: bool = False,
         seed: Optional[int] = None,
     ) -> None:
-        """Create a maze generator."""
+        """Create a maze generator.
+
+        The maze itself is not built here; call generate() for that.
+
+        Args:
+            width: Number of cells per row. Must be positive.
+            height: Number of rows. Must be positive.
+            entry: Entry cell as (x, y). Must lie inside the grid.
+            exit: Exit cell as (x, y). Must lie inside the grid and
+                differ from the entry.
+            perfect: If True, build a perfect maze (no loops).
+                If False, build a maze with loops and few dead ends.
+            seed: Seed for the random number generator. The same seed
+                always produces the same maze. None picks a random one.
+
+        Raises:
+            ValueError: If the size is not positive, entry or exit lie
+                outside the grid, or entry and exit are the same cell.
+        """
         if width <= 0 or height <= 0:
             raise ValueError("Width and height must be positive")
         if not self._in_bounds(entry, width, height):
@@ -65,19 +102,36 @@ class MazeGenerator:
 
     @staticmethod
     def _in_bounds(cell: tuple[int, int], width: int, height: int) -> bool:
-        """Return True if cell (x, y) lies inside the grid."""
+        """Check whether a cell lies inside a grid of the given size.
+
+        Args:
+            cell: Cell as (x, y).
+            width: Grid width.
+            height: Grid height.
+
+        Returns:
+            True if the cell lies inside the grid, False otherwise.
+        """
         x, y = cell
         return 0 <= x < width and 0 <= y < height
 
     def _init_grid(self) -> None:
-        """Initializing the grid"""
+        """Initialize the grid with every wall of every cell closed."""
         self.grid = [
             [self.ALL_WALLS for _ in range(self.width)]
             for _ in range(self.height)
         ]
 
     def _neighbors(self, x: int, y: int) -> list[tuple[int, int]]:
-        """Return valid neighbouring cells of (x, y)."""
+        """Return the neighbouring cells of (x, y) that lie in the grid.
+
+        Args:
+            x: x coordinate of the cell.
+            y: y coordinate of the cell.
+
+        Returns:
+            List of neighbouring cells as (x, y) tuples.
+        """
         result: list[tuple[int, int]] = []
         for dx, dy in [(0, 1), (1, 0), (-1, 0), (0, -1)]:
             nx = x + dx
@@ -87,7 +141,15 @@ class MazeGenerator:
         return result
 
     def _remove_wall(self, a: tuple[int, int], b: tuple[int, int]) -> None:
-        """Remove the wall between two adjacent cells (both sides)."""
+        """Remove the wall between two adjacent cells on both sides.
+
+        Args:
+            a: First cell as (x, y).
+            b: Neighbouring cell as (x, y).
+
+        Raises:
+            ValueError: If the cells are not adjacent.
+        """
         ax, ay = a
         bx, by = b
         dx = bx - ax
@@ -108,7 +170,11 @@ class MazeGenerator:
             raise ValueError("Cells are not adjacent")
 
     def generate(self) -> None:
-        """Generate the maze."""
+        """Generate a new maze and store it in self.grid.
+
+        Calling it again builds a new maze with the next random values
+        of the same generator.
+        """
         self._init_grid()
         visited: set[tuple[int, int]] = self._get_42_cells()
         self.cells_42 = visited.copy()
@@ -133,7 +199,14 @@ class MazeGenerator:
             self._remove_dead_ends()
 
     def solve(self) -> str:
-        """Return shortest path entry -> exit as a string of N/E/S/W."""
+        """Find the shortest path from the entry to the exit.
+
+        Uses a breadth-first search over the open walls.
+
+        Returns:
+            The path as a string of the letters N, E, S and W, one
+            letter per step. An empty string if no path exists.
+        """
         visited: set[tuple[int, int]] = {self.entry}
         queue: deque[tuple[int, int]] = deque([self.entry])
         came_from: dict[tuple[int, int], tuple[tuple[int, int], str]] = {}
@@ -165,9 +238,18 @@ class MazeGenerator:
         return "".join(path)
 
     def _get_42_cells(self) -> set[tuple[int, int]]:
-        """Return the cells forming the 42 pattern."""
+        """Compute the cells that form the "42" pattern.
+
+        The pattern is centred in the grid. It is omitted, with an error
+        message on stderr, if the grid is too small or the entry or exit
+        would lie inside it. It will only be printed at >=9x7.
+
+        Returns:
+            Set of pattern cells as (x, y) tuples, or an empty set if
+            the pattern is omitted.
+        """
         cells: set[tuple[int, int]] = set()
-        if self.width < 7 or self.height < 5:
+        if self.width < 9 or self.height < 7:
             print("Error: grid too small for 42 pattern", file=sys.stderr)
             return set()
         offset_x = (self.width - 7) // 2
@@ -177,12 +259,23 @@ class MazeGenerator:
                 if char == "#":
                     cells.add((offset_x + px, offset_y + py))
         if self.entry in cells or self.exit in cells:
-            print("Error: entry/exit inside 42 pattern, pattern omitted")
+            print(
+                "Error: entry/exit inside 42 pattern, pattern omitted",
+                file=sys.stderr,
+            )
             return set()
         return cells
 
     def _is_dead_end(self, x: int, y: int) -> bool:
-        """Return True if the cell has exactly one opening."""
+        """Check whether a cell is a dead end.
+
+        Args:
+            x: x coordinate of the cell.
+            y: y coordinate of the cell.
+
+        Returns:
+            True if the cell has exactly one open wall, False otherwise.
+        """
         walls: int = bin(self.grid[y][x]).count("1")
         if walls == 3:
             return True
@@ -223,7 +316,9 @@ class MazeGenerator:
             b: Neighbouring cell (x, y).
 
         Returns:
-            True if removing the wall keeps the maze valid.
+            True if removing the wall keeps the maze valid: the wall
+            is closed, it is not an outer wall, neither cell belongs to
+            the "42" pattern and no fully open 3x3 area would appear.
         """
         if not self._in_bounds(b, self.width, self.height):
             return False
@@ -250,7 +345,15 @@ class MazeGenerator:
         return not creates_open_area
 
     def _add_wall(self, a: tuple[int, int], b: tuple[int, int]) -> None:
-        """Add the wall between two adjacent cells (both sides)."""
+        """Close the wall between two adjacent cells on both sides.
+
+        Args:
+            a: First cell as (x, y).
+            b: Neighbouring cell as (x, y).
+
+        Raises:
+            ValueError: If the cells are not adjacent.
+        """
         ax, ay = a
         bx, by = b
         dx = bx - ax

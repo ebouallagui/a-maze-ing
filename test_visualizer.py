@@ -8,10 +8,10 @@ from maze_visualizer import MazeVisualizer
 def main() -> None:
     """Generate and display a test maze."""
     generator = MazeGenerator(
-        width=10,
-        height=10,
-        entry=(0, 2),
-        exit=(6, 8),
+        width=15,
+        height=15,
+        entry=(1, 7),
+        exit=(12, 14),
         seed=42
     )
 
@@ -19,7 +19,7 @@ def main() -> None:
 
     visualizer = MazeVisualizer(generator)
 
-    print(visualizer.draw_maze())
+    visualizer.run()
 
 
 if __name__ == "__main__":
