@@ -61,6 +61,7 @@ class MazeGenerator:
         self.perfect = perfect
         self.rng = random.Random(seed)
         self.grid: list[list[int]] = []
+        self.cells_42: set[tuple[int, int]] = set()
 
     @staticmethod
     def _in_bounds(cell: tuple[int, int], width: int, height: int) -> bool:
@@ -110,6 +111,7 @@ class MazeGenerator:
         """Generate the maze."""
         self._init_grid()
         visited: set[tuple[int, int]] = self._get_42_cells()
+        self.cells_42 = visited.copy()
         stack: list[tuple[int, int]] = []
 
         start = self.entry
@@ -126,6 +128,9 @@ class MazeGenerator:
                 stack.append(nxt)
             else:
                 stack.pop()
+
+        if not self.perfect:
+            self._remove_dead_ends()
 
     def solve(self) -> str:
         """Return shortest path entry -> exit as a string of N/E/S/W."""
@@ -183,10 +188,109 @@ class MazeGenerator:
             return True
         return False
 
-'''
-gen = MazeGenerator(15, 11, (0, 0), (14, 10), seed=1)
-gen.generate()
-for row in gen.grid:
-    print("".join("#" if c == 15 else "." for c in row))
-print(len(gen._get_42_cells()))  # 20
-'''
+    def _is_open_3x3(self, x0: int, y0: int) -> bool:
+        """Check whether the 3x3 block starting at (x0, y0) is fully open.
+
+        A block is fully open when every inner wall between its
+        9 cells is open. The outer walls of the block are ignored.
+
+        Args:
+            x0: x coordinate of the block's top-left cell.
+            y0: y coordinate of the block's top-left cell.
+
+        Returns:
+            True if all inner walls are open, False otherwise
+            (also False if the block does not fit in the grid).
+        """
+        if not self._in_bounds((x0, y0), self.width, self.height):
+            return False
+        if not self._in_bounds((x0 + 2, y0 + 2), self.width, self.height):
+            return False
+        for x in range(x0, x0 + 3):
+            for y in range(y0, y0 + 3):
+                cell = self.grid[y][x]
+                if x < x0 + 2 and cell & self.EAST:
+                    return False
+                if y < y0 + 2 and cell & self.SOUTH:
+                    return False
+        return True
+
+    def _can_remove_wall(self, a: tuple[int, int], b: tuple[int, int]) -> bool:
+        """Check whether the wall between two adjacent cells may be removed.
+
+        Args:
+            a: First cell (x, y).
+            b: Neighbouring cell (x, y).
+
+        Returns:
+            True if removing the wall keeps the maze valid.
+        """
+        if not self._in_bounds(b, self.width, self.height):
+            return False
+        if a in self.cells_42 or b in self.cells_42:
+            return False
+        ax, ay = a
+        bx, by = b
+        dx = bx - ax
+        dy = by - ay
+        wall_bit = 0
+        for ddx, ddy, bit in self.DIRECTIONS.values():
+            if ddx == dx and ddy == dy:
+                wall_bit = bit
+        if not self.grid[ay][ax] & wall_bit:
+            return False
+
+        self._remove_wall(a, b)
+        creates_open_area = False
+        for x0 in range(ax - 2, ax + 1):
+            for y0 in range(ay - 2, ay + 1):
+                if self._is_open_3x3(x0, y0):
+                    creates_open_area = True
+        self._add_wall(a, b)
+        return not creates_open_area
+
+    def _add_wall(self, a: tuple[int, int], b: tuple[int, int]) -> None:
+        """Add the wall between two adjacent cells (both sides)."""
+        ax, ay = a
+        bx, by = b
+        dx = bx - ax
+        dy = by - ay
+        if dx == 1 and dy == 0:
+            self.grid[ay][ax] |= self.EAST
+            self.grid[by][bx] |= self.WEST
+        elif dx == -1 and dy == 0:
+            self.grid[ay][ax] |= self.WEST
+            self.grid[by][bx] |= self.EAST
+        elif dx == 0 and dy == 1:
+            self.grid[ay][ax] |= self.SOUTH
+            self.grid[by][bx] |= self.NORTH
+        elif dx == 0 and dy == -1:
+            self.grid[ay][ax] |= self.NORTH
+            self.grid[by][bx] |= self.SOUTH
+        else:
+            raise ValueError("Cells are not adjacent")
+
+    def _remove_dead_ends(self) -> None:
+        """Open one extra wall at every dead end, creating loops.
+
+        Dead ends where no wall can be removed safely are left as they are.
+        """
+        for y in range(self.height):
+            for x in range(self.width):
+                if not self._is_dead_end(x, y):
+                    continue
+                directions = list(self.DIRECTIONS.values())
+                self.rng.shuffle(directions)
+                for dx, dy, _ in directions:
+                    neighbour = (x + dx, y + dy)
+                    if self._can_remove_wall((x, y), neighbour):
+                        self._remove_wall((x, y), neighbour)
+                        break
+
+
+if __name__ == "__main__":
+    gen = MazeGenerator(15, 11, (0, 0), (14, 10), seed=1)
+    gen.generate()
+    for row in gen.grid:
+        print("".join("#" if c == 15 else "." for c in row))
+    print(len(gen._get_42_cells()))  # 20
