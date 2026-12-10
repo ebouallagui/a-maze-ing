@@ -3,7 +3,7 @@
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from generator import MazeGenerator
+    from mazegen.generator import MazeGenerator
 
 # Note: maze wird bei gleichen Werten immer identisch generiert, aber bei
 # abweichender angabe (entry/exit/height, ...) wird es wieder random generiert
@@ -12,7 +12,8 @@ if TYPE_CHECKING:
 class MazeVisualizer:
     """Display a generated maze in the terminal."""
 
-    def __init__(self, generator: "MazeGenerator") -> None:
+    def __init__(self, generator: "MazeGenerator",
+                 wall_color: str = "white") -> None:
         """Initialize the visualizer.
 
         Args:
@@ -20,10 +21,48 @@ class MazeVisualizer:
         """
         self.generator = generator
         self.show_solution = False
+        self.set_wall_color(wall_color)
+
+    COLORS: dict[str, str] = {
+        "white": "\033[97m",
+        "red": "\033[91m",
+        "green": "\033[92m",
+        "blue": "\033[94m",
+        "yellow": "\033[93m",
+    }
+
+    RESET = "\033[0m"
 
     def toggle_solution(self) -> None:
         """Toggle the visibility of the solution path."""
         self.show_solution = not self.show_solution
+
+    def set_wall_color(self, color: str) -> None:
+        """Set the color of the maze walls.
+
+        Args:
+            color: Name of the desired wall color.
+
+        Raises:
+            ValueError: If the color is unsupported.
+        """
+        color = color.lower()
+
+        if color not in self.COLORS:
+            raise ValueError(f"Unsupported wall color: {color}")
+
+        self.wall_color = color
+
+    def _color_wall(self, text: str) -> str:
+        """Apply the selected color to a wall segment.
+
+        Args:
+            text: Wall characters to color.
+
+        Returns:
+            The colored wall segment.
+        """
+        return f"{self.COLORS[self.wall_color]}{text}{self.RESET}"
 
     def draw_maze(self) -> str:
         """Create an ASCII representation of the maze.
@@ -61,13 +100,13 @@ class MazeVisualizer:
 
                 # Draw north wall
                 if cell & north:
-                    top += "+---"
+                    top += self._color_wall("+---")
                 else:
-                    top += "+   "
+                    top += self._color_wall("+   ")
 
                 # Draw west wall
                 if cell & west:
-                    middle += "|"
+                    middle += self._color_wall("|")
                 else:
                     middle += " "
 
@@ -89,10 +128,10 @@ class MazeVisualizer:
                 middle += f" {marker} "
 
             # Close the right border
-            middle += "|"
+            middle += self._color_wall("|")
 
             # Close the top-right corner
-            top += "+"
+            top += self._color_wall("+")
 
             lines.append(top)
             lines.append(middle)
@@ -104,11 +143,11 @@ class MazeVisualizer:
             cell = grid[height - 1][x]
 
             if cell & south:
-                bottom += "+---"
+                bottom += self._color_wall("+---")
             else:
-                bottom += "+   "
+                bottom += self._color_wall("+   ")
 
-        bottom += "+"
+        bottom += self._color_wall("+")
 
         lines.append(bottom)
 
@@ -148,12 +187,24 @@ class MazeVisualizer:
 
             print("\nControls:")
             print("[s] Toggle solution path")
+            print("[c] Change wall color")
             print("[q] Quit")
 
             command = input("\nYour choice: ").strip().lower()
 
             if command == "s":
                 self.toggle_solution()
+            elif command == "c":
+                print("\nAvailable colors:")
+                print(", ".join(self.COLORS))
+
+                color = input("Choose a color: ").strip().lower()
+
+                try:
+                    self.set_wall_color(color)
+                except ValueError as error:
+                    print(error)
+                    input("Press Enter to continue.")
             elif command == "q":
                 print("Goodbye!")
                 break
