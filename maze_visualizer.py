@@ -5,6 +5,9 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from generator import MazeGenerator
 
+# Note: maze wird bei gleichen Werten immer identisch generiert, aber bei
+# abweichender angabe (entry/exit/height, ...) wird es wieder random generiert
+
 
 class MazeVisualizer:
     """Display a generated maze in the terminal."""
@@ -31,9 +34,16 @@ class MazeVisualizer:
         height = self.generator.height
 
         north = self.generator.NORTH
-        east = self.generator.EAST
+        # east = self.generator.EAST
         south = self.generator.SOUTH
         west = self.generator.WEST
+
+        entry_pos = self.generator.entry
+        exit_pos = self.generator.exit
+
+        pattern_cells = self.generator._get_42_cells()
+
+        solution_cells = self.get_solution_cells()
 
         lines: list[str] = []
 
@@ -56,8 +66,22 @@ class MazeVisualizer:
                 else:
                     middle += " "
 
-                # Draw cell interior
-                middle += "   "
+                # Determine which character to show inside the cell.
+                marker = " "
+
+                if (x, y) in pattern_cells:
+                    marker = "$"
+
+                if (x, y) in solution_cells:
+                    marker = "*"
+
+                if (x, y) == entry_pos:
+                    marker = "O"
+
+                if (x, y) == exit_pos:
+                    marker = "X"
+
+                middle += f" {marker} "
 
             # Close the right border
             middle += "|"
@@ -85,22 +109,33 @@ class MazeVisualizer:
 
         return "\n".join(lines)
 
+    def get_solution_cells(self) -> set[tuple[int, int]]:
+        """Convert the solution directions into maze coordinates.
 
-    def get_path_cells(self) -> set[tuple[int, int]]:
-        """Return all coordinates along the solution path."""
+        Returns:
+            A set containing all cells on the solution path.
+        """
+        path = self.generator.solve()
 
         x, y = self.generator.entry
-        cells = {(x, y)}
+        solution_cells = {(x, y)}
 
-        path = self.generator.solve()
+        directions = {
+            "N": (0, -1),
+            "E": (1, 0),
+            "S": (0, 1),
+            "W": (-1, 0),
+        }
 
         for direction in path:
             dx, dy = directions[direction]
             x += dx
             y += dy
-            cells.add((x, y))
+            solution_cells.add((x, y))
 
-        return cells
+        return solution_cells
+
+    '''
 
     def draw_solution(self):
         """Display the solution path."""
@@ -108,7 +143,7 @@ class MazeVisualizer:
     def run(self):
         """Start the interactive visualization."""
 
-
+    
     # Terminal Menü
     while True:
         choice = input("Choose an option: ")
@@ -130,3 +165,4 @@ class MazeVisualizer:
 
         else:
             print("Invalid option.")
+            '''
