@@ -50,19 +50,17 @@ def maze_to_text(maze: MazeGenerator) -> str:
         The complete file content.
     """
     lines: list[str] = []
-
-    # Schritt 1: für jede Zeile von maze.grid einen String bauen,
-    #            jede Zahl als EINE Hex-Ziffer in Großbuchstaben
-    #            (Frage: welcher f-String-Format-Code macht 10 -> "A"?)
-
-    # Schritt 2: eine leere Zeile anhängen
-
-    # Schritt 3: Entry und Exit als "x,y" anhängen
-
-    # Schritt 4: den Pfad aus maze.solve() anhängen
-
-    # Schritt 5: alles mit "\n" verbinden - und an das Ende denken!
-    ...
+    for row in maze.grid:
+        line = "".join(f"{c:X}" for c in row)
+        lines.append(line)
+    lines.append("")
+    x, y = maze.entry
+    lines.append(f"{x},{y}")
+    x, y = maze.exit
+    lines.append(f"{x},{y}")
+    a = maze.solve()
+    lines.append(a)
+    return "\n".join(lines) + "\n"
 
 
 def write_output(maze: MazeGenerator, path: str) -> None:
@@ -75,6 +73,7 @@ def write_output(maze: MazeGenerator, path: str) -> None:
     Raises:
         OSError: If the file cannot be written.
     """
+
     # Schritt 1: Datei mit einem Context Manager zum Schreiben öffnen
 
     # Schritt 2: maze_to_text(maze) hineinschreiben
