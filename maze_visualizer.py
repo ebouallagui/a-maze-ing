@@ -213,16 +213,16 @@ class MazeVisualizer:
                 marker = " "
 
                 if (x, y) in pattern_cells:
-                    marker = self._color_pattern("#")
+                    marker = self._color_pattern("█")
 
                 if (x, y) in solution_cells:
-                    marker = "*"
+                    marker = "★"
 
                 if (x, y) == entry_pos:
-                    marker = "O"
+                    marker = "●"
 
                 if (x, y) == exit_pos:
-                    marker = "X"
+                    marker = "○"
 
                 middle += f" {marker} "
 
@@ -281,6 +281,7 @@ class MazeVisualizer:
     def show_controls(self) -> None:
         """Display all available controls."""
         animation = "on" if self.animation else "off"
+        print("  ● = Entrance | ○ = Exit | ★ = Solution path\n")
         print("\n========== MAZE CONTROLS ==========")
         print("[s] Show / Hide solution")
         print("[r] Generate new maze")
