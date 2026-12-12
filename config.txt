@@ -1,14 +1,13 @@
 # A-Maze-ing default configuration
 # One KEY=VALUE per line, lines starting with # are ignored.
 
-WIDTH=20
+WIDTH=15
 HEIGHT=15
-ENTRY=0,0
-EXIT=19,14
+ENTRY=2,4
+EXIT=12,14
 OUTPUT_FILE=maze.txt
 PERFECT=True
 
 # Optional: remove SEED for a different maze every run
 SEED=42
-SHOW_SOLUTION=False
 WALL_COLOR=white

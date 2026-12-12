@@ -8,7 +8,7 @@ compute the shortest path from the entry to the exit.
 import random
 import sys
 from collections import deque
-from typing import Optional
+from typing import Optional, Callable
 
 
 class MazeGenerator:
@@ -169,11 +169,18 @@ class MazeGenerator:
         else:
             raise ValueError("Cells are not adjacent")
 
-    def generate(self) -> None:
+    def generate(self,
+                 on_step: Optional[Callable[[], None]] = None
+                 ) -> None:
         """Generate a new maze and store it in self.grid.
 
         Calling it again builds a new maze with the next random values
         of the same generator.
+
+        Args:
+            on_step: Optional function called after every removed wall,
+                for example to draw an animation. It gets no arguments
+                and can read the current state from self.grid.
         """
         self._init_grid()
         visited: set[tuple[int, int]] = self._get_42_cells()
@@ -190,13 +197,17 @@ class MazeGenerator:
             if unvisited:
                 nxt = self.rng.choice(unvisited)
                 self._remove_wall((x, y), nxt)
+
+                if on_step is not None:
+                    on_step()
+
                 visited.add(nxt)
                 stack.append(nxt)
             else:
                 stack.pop()
 
         if not self.perfect:
-            self._remove_dead_ends()
+            self._remove_dead_ends(on_step)
 
     def solve(self) -> str:
         """Find the shortest path from the entry to the exit.
@@ -240,9 +251,12 @@ class MazeGenerator:
     def _get_42_cells(self) -> set[tuple[int, int]]:
         """Compute the cells that form the "42" pattern.
 
-        The pattern is centred in the grid. It is omitted, with an error
-        message on stderr, if the grid is too small or the entry or exit
-        would lie inside it. It will only be printed at >=9x7.
+        The pattern is centred vertically. Horizontally it is placed so
+        that the centre cell of the grid falls into column 3 of the
+        pattern, the empty gap between the "4" and the "2". The centre
+        therefore always stays an open corridor. The pattern is omitted,
+        with an error message on stderr, if the grid is too small
+        (smaller than 9x7) or the entry or exit would lie inside it.
 
         Returns:
             Set of pattern cells as (x, y) tuples, or an empty set if
@@ -252,7 +266,7 @@ class MazeGenerator:
         if self.width < 9 or self.height < 7:
             print("Error: grid too small for 42 pattern", file=sys.stderr)
             return set()
-        offset_x = (self.width - 7) // 2
+        offset_x = self.width // 2 - 3
         offset_y = (self.height - 5) // 2
         for py, row in enumerate(self.PATTERN_42):
             for px, char in enumerate(row):
@@ -373,10 +387,15 @@ class MazeGenerator:
         else:
             raise ValueError("Cells are not adjacent")
 
-    def _remove_dead_ends(self) -> None:
+    def _remove_dead_ends(
+        self, on_step: Optional[Callable[[], None]] = None
+    ) -> None:
         """Open one extra wall at every dead end, creating loops.
 
         Dead ends where no wall can be removed safely are left as they are.
+
+        Args:
+            on_step: Optional function called after every removed wall.
         """
         for y in range(self.height):
             for x in range(self.width):
@@ -388,6 +407,8 @@ class MazeGenerator:
                     neighbour = (x + dx, y + dy)
                     if self._can_remove_wall((x, y), neighbour):
                         self._remove_wall((x, y), neighbour)
+                        if on_step is not None:
+                            on_step()
                         break
 
 

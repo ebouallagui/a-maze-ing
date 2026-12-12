@@ -7,7 +7,7 @@ from typing import Optional
 MANDATORY_KEYS: tuple[str, ...] = (
     "WIDTH", "HEIGHT", "ENTRY", "EXIT", "OUTPUT_FILE", "PERFECT",
 )
-OPTIONAL_KEYS: tuple[str, ...] = ("SEED",)
+OPTIONAL_KEYS: tuple[str, ...] = ("SEED", "WALL_COLOR")
 WALL_COLORS: tuple[str, ...] = (
     "white", "red", "green", "blue", "yellow",
 )

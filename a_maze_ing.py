@@ -13,13 +13,16 @@ from mazegen.generator import MazeGenerator
 
 
 def build_maze(config: MazeConfig) -> MazeGenerator:
-    """Create a MazeGenerator from the config and generate the maze.
+    """Create a MazeGenerator from the config.
+
+    The maze itself is generated later by the visualizer, so that the
+    first maze can be animated too.
 
     Args:
         config: Validated configuration.
 
     Returns:
-        The generator with a generated maze.
+        The generator, without a generated maze yet.
 
     Raises:
         ValueError: If the generator rejects the parameters.
@@ -32,7 +35,6 @@ def build_maze(config: MazeConfig) -> MazeGenerator:
         config.perfect,
         config.seed,
     )
-    maze.generate()
     return maze
 
 
@@ -73,11 +75,8 @@ def write_output(maze: MazeGenerator, path: str) -> None:
     Raises:
         OSError: If the file cannot be written.
     """
-
-    # Schritt 1: Datei mit einem Context Manager zum Schreiben öffnen
-
-    # Schritt 2: maze_to_text(maze) hineinschreiben
-    ...
+    with open(path, "w") as file:
+        file.write(maze_to_text(maze))
 
 
 def main() -> int:
@@ -86,24 +85,30 @@ def main() -> int:
     Returns:
         Exit status: 0 on success, 1 on error.
     """
-    # Schritt 1: Genau ein Argument? (sys.argv)
-    #            Sonst Usage-Meldung auf stderr und return 1
+    if len(sys.argv) != 2:
+        print("Usage: python3 ./a_maze_ing.py config.txt", file=sys.stderr)
+        return 1
+    try:
+        config = parse_config(sys.argv[1])
+        maze = build_maze(config)
+        visualizer = MazeVisualizer(maze, config.wall_color)
+    except ConfigError as e:
+        print(f"Config error: {e}", file=sys.stderr)
+        return 1
+    except ValueError as e:
+        print(f"Value error: {e}", file=sys.stderr)
+        return 1
 
-    # Schritt 2: in einem try-Block:
-    #            - parse_config(...)
-    #            - build_maze(...)
-    #            - write_output(...)
+    try:
+        message = visualizer.regenerate()
+        write_output(maze, config.output_file)
+        visualizer.run(message)
+    except OSError as e:
+        print(f"OS error: {e}", file=sys.stderr)
+        return 1
+    except (KeyboardInterrupt, EOFError):
+        print("\nVisualization interrupted.")
 
-    # Schritt 3: Fehler abfangen, jeweils klare Meldung auf stderr,
-    #            return 1:
-    #            - ConfigError  (kommt aus config.py)
-    #            - ValueError   (kommt aus dem Generator)
-    #            - OSError      (Ausgabedatei nicht schreibbar)
-
-    # Schritt 4: Visualizer erstellen und starten
-    #            Frage: was passiert bei Strg+C / Strg+D in input()?
-
-    # Schritt 5: return 0
     return 0
 
 
